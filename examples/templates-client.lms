@@ -4,7 +4,8 @@ context = read_json("expected.json");
 create = context.create;
 object = context.object;
 pubsub = context.pubsub;
-body = json_stringify(object.content);
+body = read_file("object-body.json");
+consume = context.consume;
 if (ARGV[0] == "run") {
   program = _lmcode_ cli="lmgcp" install="github:lmctl-ai/lmgcp@v0.1.17";
     let bucket = gcp.storage_create_bucket(${create.name}, ${create.location}, ${create.storageClass});
@@ -18,15 +19,33 @@ if (ARGV[0] == "run") {
     if (read != ${body}) { assert_close(0.0, 1.0, 0.0); }
     let topic = gcp.pubsub_create_topic(${pubsub.topic});
     let sub = gcp.pubsub_create_subscription(${pubsub.subscription}, ${pubsub.topic}, ${pubsub.ackDeadlineSeconds}, "");
+    let consumer = gcp.pubsub_create_subscription(${consume.clientSubscription}, ${pubsub.topic}, ${pubsub.ackDeadlineSeconds}, "");
     let attrs = str_map().set("note", ${pubsub.attributes.note});
     let id = gcp.pubsub_publish(${pubsub.topic}, ${pubsub.message}, attrs);
     if (id == "") { assert_close(0.0, 1.0, 0.0); }
-    $return = "template workload complete";
+    let messages = gcp.pubsub_pull(${consume.clientSubscription}, ${consume.pull.maxMessages});
+    assert_close(float(messages.len()), 1.0, 0.0);
+    if (messages.at(0) != ${pubsub.message}) { assert_close(0.0, 1.0, 0.0); }
+    $return = messages.at(0);
 end _lmcode_
   result = run_lmcode(program, {command:[env("LMGCP_BINARY"), "--lmcode", "$DSLFILE"]});
-  assert(result.ok, "template workload failed: " + json_stringify(result));
+  assert(result.ok && result.result == pubsub.message, "template workload must return the exact hostile payload: " + json_stringify(result));
   println("PASS templates run");
   println(json_stringify(result.result));
+} else if (ARGV[0] == "read" || ARGV[0] == "rotated" || ARGV[0] == "tampered") {
+  program = _lmcode_ cli="lmgcp" install="github:lmctl-ai/lmgcp@v0.1.17";
+    let content = gcp.storage_read_object(${create.name}, ${object.name});
+    $return = content;
+end _lmcode_
+  result = run_lmcode(program, {command:[env("LMGCP_BINARY"), "--lmcode", "$DSLFILE"]});
+  if (ARGV[0] == "read") {
+    assert(result.ok && result.result == body, "allowed read must return exact object bytes");
+  } else {
+    status = "403";
+    if (ARGV[0] == "tampered") { status = "401"; }
+    assert(!result.ok && contains(json_stringify(result), status), "expected controlled auth failure: " + json_stringify(result));
+  }
+  println("PASS templates " + ARGV[0]);
 } else if (ARGV[0] == "denied") {
   program = _lmcode_ cli="lmgcp" install="github:lmctl-ai/lmgcp@v0.1.17";
     let bucket = gcp.storage_get_bucket("lmgcp-denied");
@@ -36,4 +55,4 @@ end _lmcode_
   assert(!result.ok && contains(json_stringify(result), "403"), "expected a controlled denied result: " + json_stringify(result));
   println("PASS templates denied");
   println(json_stringify(result));
-} else { assert(false, "expected run or denied"); }
+} else { assert(false, "unknown client stage"); }

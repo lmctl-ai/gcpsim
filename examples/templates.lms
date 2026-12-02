@@ -2,7 +2,7 @@
 bucket = "lmgcp-templates";
 project = "gcpsim-local";
 principal = "user:templates@example.com";
-note = "quoted \"雪\" and \\ paths; literal ${untouched}";
+note = "quoted \"雪\" and \\ paths; literal ${opaque}";
 resource = expand("projects/_/buckets/${bucket}", {bucket: bucket});
 config = _json_;
 # Dummy credentials only. A project binding permits storage operations.
@@ -19,16 +19,52 @@ config = _json_;
   ]}}
 }
 end _json_
+config = config.value();
 create = _json_;
-{"name": ${bucket}, "location": "US", "storageClass": "STANDARD", "labels": {"wave": "twelve"}}
+{"name": ${bucket}, "location": "US", "storageClass": "STANDARD", "labels": {"wave": "thirteen"}}
 end _json_
+create = create.value();
 object = _json_;
 {"name": "template.json", "contentType": "application/json", "content": {"note": ${note}, "count": ${3}, "tags": ${["雪", "quoted"]}, "description": "created by ${note} pipeline"}}
 end _json_
+object = object.value();
 pubsub = _json_;
 {"topic": ${bucket}, "subscription": "lmgcp-template-sub", "message": "message: ${note}", "attributes": {"note": ${note}}, "ackDeadlineSeconds": ${30}}
 end _json_
-body = json_stringify(object.content);
-write_json("auth.json", config);
-write_json("expected.json", {create: create, object: object, pubsub: pubsub});
-println("PASS templates prepare");
+pubsub = pubsub.value();
+# A one-bit mutation of the final token character (n -> o).
+credentials = _json_;
+{"valid": "dummy-template-token", "tampered": "dummy-template-tokeo"}
+end _json_
+credentials = credentials.value();
+consume = _json_;
+{"subscription": "projects/${project}/subscriptions/${pubsub.subscription}", "clientSubscription": "lmgcp-template-consumer",
+ "pull": {"maxMessages": ${1}, "returnImmediately": true}, "ackDeadlineSeconds": ${0}}
+end _json_
+consume = consume.value();
+objectResource = expand("${bucket}/objects/${name}", {bucket: resource, name: object.name});
+rotated = _json_;
+# Keep the credentials and IAM binding; tighten exactly one object permission.
+{"tokens": ${config.tokens}, "policies": ${config.policies},
+ "Statement": [${config.Statement[0]}, ${config.Statement[1]},
+               ${config.Statement[2]}, ${config.Statement[3]},
+               {"Effect": "Deny", "Action": "storage.objects.get", "ResourceGlob": ${objectResource}}]}
+end _json_
+rotated = rotated.value();
+stage = "prepare";
+if (len(ARGV) > 0) { stage = ARGV[0]; }
+if (stage == "prepare") {
+  write_json("auth.json", config);
+  write_json("expected.json", {create: create, object: object, pubsub: pubsub, consume: consume, credentials: credentials});
+  write_file("object-body.json", json_stringify(object.content));
+} else if (stage == "rotate") {
+  write_json("auth.json", rotated);
+} else if (stage == "redeliver") {
+  ackId = ARGV[1];
+  delivery = _json_;
+  {"release": {"ackIds": ${[ackId]}, "ackDeadlineSeconds": ${consume.ackDeadlineSeconds}},
+   "acknowledge": {"ackIds": ${[ackId]}}}
+end _json_
+  write_json("delivery.json", delivery.value());
+} else { assert(false, "expected prepare, rotate or redeliver"); }
+println("PASS templates " + stage);

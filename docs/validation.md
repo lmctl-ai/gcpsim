@@ -178,3 +178,26 @@ lmgcp v0.1.9 release remain unchanged; Wave 12 ships on main.
 exposes `--dsl`, not `--lmcode`; client-dependent auth cases skip with a clear
 message until a release supports `--lmcode`. The simulator server checks still
 run.
+
+## Wave 13 review and deeper template coverage
+
+Review found a current-engine failure: `_json_` returns opaque `Data`, so field
+access requires `.value()`. The existing fixture also lacked a leftover guard,
+compared GCS bodies only as parsed JSON, lacked template-driven tampered-token
+and restart/rotation cases, and did not pull messages through lmgcp. Existing
+GCS/Pub/Sub calls, open/enforce runs, vendor error assertions, escaping fixtures,
+non-JSON `expand()` and the Java error renderer remain covered.
+
+The expanded harness reports 14 scenario groups, documented in
+[the example guide](../examples/README.md#wave-13-review-and-scenarios). It adds
+exact object bytes, current-engine Data unwrapping, explicit placeholder checks
+with a narrowly scoped literal `${opaque}` exception, a one-bit credential
+mutation, persistent-state policy rotation, and client subscription consumption
+plus templated REST redelivery/acknowledgment. The client stays pinned to v0.1.17;
+no simulator implementation or CI engine selection changed.
+
+Local validation: all 14 groups passed on the current-source JVM build and the
+checksum-verified v0.2.23 Linux ARM64 native binary under both mono and global
+lmscript (56 group passes across four runs). Existing native auth/client and
+Pub/Sub acknowledgment regressions, the focused JVM error-renderer test, and
+the release-version contract test also passed. Global tools were not modified.
