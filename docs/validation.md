@@ -242,3 +242,13 @@ Local validation passed on the rebuilt JVM: 20 CLI checks, eight direct filter
 cases, the error-renderer test, the existing auth/client suite (including
 Firestore gRPC), and all 15 template groups under both the pinned npm engine
 and mono. The newest npm release verified for this change is 0.2.501.
+
+Final evidence: source `2e0ca40b99376b6a00c674f336e6501129af4bfc` passed
+[CI run 46804122473](https://github.com/lmctl-ai/gcpsim/actions/runs/46804122473)
+on Linux x64/ARM64, macOS x64/ARM64, and Windows x64. Each JVM/native target
+passed 15 template groups and 20 CLI checks: 150 template group passes and
+200 CLI checks total. Each JVM job passed the eight direct filter cases
+(40 total), plus error-renderer and existing regression suites. Automatic
+[v0.2.26 publication](https://github.com/lmctl-ai/gcpsim/releases/tag/v0.2.26)
+succeeded. The published ARM64 binary was checksum-verified locally, refreshed
+in `dist`, and confirmed to reject open/config conflicts with exit 2.
