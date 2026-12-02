@@ -201,3 +201,13 @@ checksum-verified v0.2.23 Linux ARM64 native binary under both mono and global
 lmscript (56 group passes across four runs). Existing native auth/client and
 Pub/Sub acknowledgment regressions, the focused JVM error-renderer test, and
 the release-version contract test also passed. Global tools were not modified.
+
+Final CI evidence: source commit `60e3e72d9a4a8e382de19245284034508e785eab`
+passed [run 46794182469](https://github.com/lmctl-ai/gcpsim/actions/runs/46794182469)
+on all five platforms (Linux x64/ARM64, macOS x64/ARM64, Windows x64), with both
+JVM and native tests: 14 template groups × 10 targets = 140 CI group passes.
+All existing CLI, lifecycle, gcloud, auth/client, Pub/Sub acknowledgment,
+error-renderer and release-version checks passed as well. Automatic publication
+of [v0.2.25](https://github.com/lmctl-ai/gcpsim/releases/tag/v0.2.25) completed with
+10 release assets. The prior main run 44579476902 had failed on all five
+platforms at the opaque-Data access now corrected by this review.
