@@ -24,7 +24,10 @@ public final class AuthConfig {
     static void load(String mode, String file) {
         if (!Set.of("open", "enforce").contains(mode)) { throw new IllegalArgumentException(); }
         enforce = mode.equals("enforce");
-        if (!enforce && file == null) { return; }
+        if (!enforce) {
+            if (file != null) { throw new IllegalArgumentException("auth config requires enforce mode"); }
+            return;
+        }
         try {
             JsonNode root = new ObjectMapper().readTree(Files.readString(Path.of(file)));
             fields(root, Set.of("tokens", "Statement", "policies"));

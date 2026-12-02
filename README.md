@@ -142,3 +142,5 @@ CI runs it against both JVM and native gcpsim on every published platform.
 Template-driven GCS/Pub/Sub integration, generated IAM bindings, and both auth
 modes are demonstrated in [examples/templates.lms](examples/templates.lms).
 See [run instructions and compiler compatibility](examples/README.md).
+
+Template examples require lmscript >= 0.2.501 (or lmscript-mono >= 2026-12-01); engines <= 0.2.444 are unsupported. The verified CI compiler pin is stored in [compiler.version](compiler.version).

@@ -1,58 +1,96 @@
+# Requires lmscript >= 0.2.501 (or lmscript-mono >= 2026-12-01).
 # End-to-end GCS/Pub/Sub template client. Run through scripts/test-templates.py
 # with expected.json from examples/templates.lms and the pinned lmgcp binary.
+# v0.1.17 has no HTTP status field: require its app-error envelope AND exact
+# vendor fields or exact SDK summary, never digits elsewhere (for example a port).
+fn is_denial(result, status) {
+  vendorMessage = "";
+  vendorStatus = "";
+  if (status == 401) {
+    vendorMessage = "Request requires valid authentication credentials.";
+    vendorStatus = "UNAUTHENTICATED";
+  } else if (status == 403) {
+    vendorMessage = "Request is not permitted by the emulator auth configuration.";
+    vendorStatus = "PERMISSION_DENIED";
+  } else { return false; }
+  if (get(result, "ok", null) != false || get(result, "phase", "") != "app" || get(result, "code", "") != "APP_FAIL") { return false; }
+  message = get(result, "message", "");
+  prefix = "googleapi: got HTTP response code " + str(status) + " with body: ";
+  if (starts_with(message, prefix)) {
+    body = json_parse(slice(message, len(prefix)));
+    return get(body, "error.code", 0) == status && get(body, "error.status", "") == vendorStatus && get(body, "error.message", "") == vendorMessage;
+  }
+  # Some SDK calls normalize the same vendor body to a summary string.
+  return message == "googleapi: Error " + str(status) + ": " + vendorMessage;
+}
+stage = "run";
+if (len(ARGV) > 0) { stage = ARGV[0]; }
 context = read_json("expected.json");
 create = context.create;
 object = context.object;
 pubsub = context.pubsub;
 body = read_file("object-body.json");
 consume = context.consume;
-if (ARGV[0] == "run") {
+if (stage == "assertions") {
+  assert(!is_denial({ok:false, phase:"app", code:"APP_FAIL", message:"dial http://127.0.0.1:40312 failed"}, 403), "port is not a denial");
+  assert(!is_denial({ok:false, phase:"run", code:"RUN_HOST", message:"dial http://127.0.0.1:14013 failed"}, 401), "transport failure is not authentication");
+  assert(!is_denial({ok:true, phase:"app", code:"APP_FAIL", message:"googleapi: Error 403: Request is not permitted by the emulator auth configuration."}, 403), "success is not a denial");
+  assert(!is_denial({ok:false, phase:"app", code:"APP_FAIL", message:"googleapi: Error 401: Request requires valid authentication credentials."}, 403), "wrong HTTP error must fail");
+  assert(!is_denial({}, 403), "missing fields must fail");
+  assert(!is_denial({ok:false, phase:"app", code:"RUN_HOST", message:"googleapi: Error 403: Request is not permitted by the emulator auth configuration."}, 403), "wrong envelope code must fail");
+  assert(!is_denial({ok:false, phase:"run", code:"APP_FAIL", message:"googleapi: Error 403: Request is not permitted by the emulator auth configuration."}, 403), "wrong envelope phase must fail");
+  println("PASS templates assertions");
+} else if (stage == "run") {
+  # The pinned host's assertion helper is assert_close; check gives it a boolean interface.
   program = _lmcode_ cli="lmgcp" install="github:lmctl-ai/lmgcp@v0.1.17";
+    fn check(condition: bool) -> void {
+      if (!condition) { assert_close(0.0, 1.0, 0.0); }
+    }
     let bucket = gcp.storage_create_bucket(${create.name}, ${create.location}, ${create.storageClass});
-    if (bucket.name() != ${create.name}) { assert_close(0.0, 1.0, 0.0); }
+    check(bucket.name() == ${create.name});
     let labels = str_map().set("wave", ${create.labels.wave});
     let labeled = gcp.storage_set_bucket_labels(${create.name}, labels);
-    if (!labeled) { assert_close(0.0, 1.0, 0.0); }
+    check(labeled);
     let uploaded = gcp.storage_put_object(${create.name}, ${object.name}, ${body}, ${object.contentType});
-    if (!uploaded) { assert_close(0.0, 1.0, 0.0); }
+    check(uploaded);
     let read = gcp.storage_read_object(${create.name}, ${object.name});
-    if (read != ${body}) { assert_close(0.0, 1.0, 0.0); }
+    check(read == ${body});
     let topic = gcp.pubsub_create_topic(${pubsub.topic});
     let sub = gcp.pubsub_create_subscription(${pubsub.subscription}, ${pubsub.topic}, ${pubsub.ackDeadlineSeconds}, "");
     let consumer = gcp.pubsub_create_subscription(${consume.clientSubscription}, ${pubsub.topic}, ${pubsub.ackDeadlineSeconds}, "");
     let attrs = str_map().set("note", ${pubsub.attributes.note});
     let id = gcp.pubsub_publish(${pubsub.topic}, ${pubsub.message}, attrs);
-    if (id == "") { assert_close(0.0, 1.0, 0.0); }
+    check(id != "");
     let messages = gcp.pubsub_pull(${consume.clientSubscription}, ${consume.pull.maxMessages});
-    assert_close(float(messages.len()), 1.0, 0.0);
-    if (messages.at(0) != ${pubsub.message}) { assert_close(0.0, 1.0, 0.0); }
+    check(messages.len() == 1);
+    check(messages.at(0) == ${pubsub.message});
     $return = messages.at(0);
 end _lmcode_
   result = run_lmcode(program, {command:[env("LMGCP_BINARY"), "--lmcode", "$DSLFILE"]});
   assert(result.ok && result.result == pubsub.message, "template workload must return the exact hostile payload: " + json_stringify(result));
   println("PASS templates run");
   println(json_stringify(result.result));
-} else if (ARGV[0] == "read" || ARGV[0] == "rotated" || ARGV[0] == "tampered") {
+} else if (stage == "read" || stage == "rotated" || stage == "tampered") {
   program = _lmcode_ cli="lmgcp" install="github:lmctl-ai/lmgcp@v0.1.17";
     let content = gcp.storage_read_object(${create.name}, ${object.name});
     $return = content;
 end _lmcode_
   result = run_lmcode(program, {command:[env("LMGCP_BINARY"), "--lmcode", "$DSLFILE"]});
-  if (ARGV[0] == "read") {
+  if (stage == "read") {
     assert(result.ok && result.result == body, "allowed read must return exact object bytes");
   } else {
-    status = "403";
-    if (ARGV[0] == "tampered") { status = "401"; }
-    assert(!result.ok && contains(json_stringify(result), status), "expected controlled auth failure: " + json_stringify(result));
+    status = 403;
+    if (stage == "tampered") { status = 401; }
+    assert(is_denial(result, status), "expected controlled auth failure: " + json_stringify(result));
   }
-  println("PASS templates " + ARGV[0]);
-} else if (ARGV[0] == "denied") {
+  println("PASS templates " + stage);
+} else if (stage == "denied") {
   program = _lmcode_ cli="lmgcp" install="github:lmctl-ai/lmgcp@v0.1.17";
     let bucket = gcp.storage_get_bucket("lmgcp-denied");
     $return = bucket.name();
 end _lmcode_
   result = run_lmcode(program, {command:[env("LMGCP_BINARY"), "--lmcode", "$DSLFILE"]});
-  assert(!result.ok && contains(json_stringify(result), "403"), "expected a controlled denied result: " + json_stringify(result));
+  assert(is_denial(result, 403), "expected a controlled denied result: " + json_stringify(result));
   println("PASS templates denied");
   println(json_stringify(result));
 } else { assert(false, "unknown client stage"); }

@@ -84,9 +84,9 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: 24
-      - name: Install current lmscript compiler in a private prefix
+      - name: Install pinned lmscript compiler in a private prefix
         run: |
-          npm install --prefix .cache/templates --no-save --package-lock=false @lmctl-ai/lmctl@latest
+          npm install --prefix .cache/templates --no-save --package-lock=false "@lmctl-ai/lmctl@$(tr -d '\r\n' < compiler.version)"
           python -c "import os,pathlib; r=pathlib.Path('.cache/templates/node_modules/@lmctl-ai/lmctl/bin/lmscript').resolve(); open(os.environ['GITHUB_ENV'],'a').write('LMSCRIPT_BIN='+str(r)+'\n')"
       - name: JVM build and real client tests
         run: |

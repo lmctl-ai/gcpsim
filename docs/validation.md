@@ -211,3 +211,34 @@ error-renderer and release-version checks passed as well. Automatic publication
 of [v0.2.25](https://github.com/lmctl-ai/gcpsim/releases/tag/v0.2.25) completed with
 10 release assets. The prior main run 44579476902 had failed on all five
 platforms at the opaque-Data access now corrected by this review.
+
+## Wave 14 cross-review follow-ups
+
+- R1: `compiler.version` is the sole CI npm pin; the README and example headers
+  declare lmscript >= 0.2.501 (or mono >= 2026-12-01). Data blocks use immediate
+  `.value()` unwrapping; no old-engine serialization shim is retained.
+- R2: open mode plus an auth config (CLI or environment) exits 2 with a clear
+  constant message before reading the file. Six CLI/env cases cover valid and
+  nonexistent config paths, including a CLI mode overriding the environment.
+- R3/L1/L2: policies use `Action`, literal JSON values are written literally,
+  and a commented boolean `check` wraps the pinned host's `assert_close` helper.
+- R4/M3: client denial checks require the app-error envelope. Embedded vendor
+  JSON is parsed and code/status/message checked; SDK summary messages must
+  match exactly. Seven negative fixtures reject port digits, malformed or
+  successful envelopes, wrong status, and wrong envelope code/phase.
+- R5/R6: the pinned real client remains compiled and executed in the JVM/native
+  template suite, schema probe failures remain fatal, and argument reads are
+  guarded. No engine/client skip path was added.
+- L4: PermissionFilter independently verifies the Bearer scheme before token
+  extraction. Eight direct filter cases bypass BearerGuard so the regression
+  cannot be masked by the earlier HTTP guard. The test failed against the old
+  filter on a seven-character non-Bearer prefix, as expected.
+
+The expanded template runner reports 15 scenario groups. CLI tests now report
+20 checks. The existing focused JVM test runner also executes the eight direct
+filter cases alongside the JSON error-renderer check.
+
+Local validation passed on the rebuilt JVM: 20 CLI checks, eight direct filter
+cases, the error-renderer test, the existing auth/client suite (including
+Firestore gRPC), and all 15 template groups under both the pinned npm engine
+and mono. The newest npm release verified for this change is 0.2.501.

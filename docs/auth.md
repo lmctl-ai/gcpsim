@@ -15,8 +15,8 @@ values. Files are read before the listener starts; changing a file requires rest
 {
   "tokens": {"local-test-token": "serviceAccount:tester@example.test"},
   "Statement": [
-    {"Effect": "Allow", "ActionGlob": "storage.*", "ResourceGlob": "projects/*"},
-    {"Effect": "Deny", "ActionGlob": "*.delete", "ResourceGlob": "*"}
+    {"Effect": "Allow", "Action": "storage.*", "ResourceGlob": "projects/*"},
+    {"Effect": "Deny", "Action": "*.delete", "ResourceGlob": "*"}
   ],
   "policies": {
     "projects/gcpsim-local/topics/events": {
@@ -99,3 +99,5 @@ does not add Google's separate delete check. Fine-grained checks for secondary
 resources (other than subscription attachment), ACLs, and dynamic IAM mutations
 are deferred. Use object-specific Deny rules on `storage.objects.*` when testing
 an object that must remain immutable in this subset.
+
+`--auth open --auth-config FILE` (including an inherited `SIM_AUTH_CONFIG`) is rejected with exit 2. Config files require enforce mode. `ActionGlob` remains a parser compatibility alias; examples use `Action`.

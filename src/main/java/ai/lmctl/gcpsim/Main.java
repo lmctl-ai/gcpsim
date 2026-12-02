@@ -48,6 +48,11 @@ public class Main {
                     case "--auth-config" -> authConfig = value;
                 }
             }
+            if (auth.equals("open") && authConfig != null) {
+                System.out.println("{\"ok\":false,\"error\":\"--auth-config requires --auth enforce (including SIM_AUTH_CONFIG)\"}");
+                System.exit(2);
+                return;
+            }
             AuthConfig.load(auth, authConfig);
             int number = Integer.parseInt(port);
             if (number < 1 || number > 65535) throw new IllegalArgumentException("port must be 1..65535");

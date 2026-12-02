@@ -1,3 +1,4 @@
+# Requires lmscript >= 0.2.501 (or lmscript-mono >= 2026-12-01).
 # Run through scripts/test-templates.py; prepare writes only local JSON fixtures.
 bucket = "lmgcp-templates";
 project = "gcpsim-local";
@@ -9,8 +10,8 @@ config = _json_;
 {
   "tokens": {"dummy-template-token": ${principal}},
   "Statement": [
-    {"Effect": "Allow", "ActionGlob": "pubsub.*", "ResourceGlob": "projects/${project}/*"},
-    {"Effect": "Allow", "ActionGlob": "*.create", "ResourceGlob": "projects/${project}"},
+    {"Effect": "Allow", "Action": "pubsub.*", "ResourceGlob": "projects/${project}/*"},
+    {"Effect": "Allow", "Action": "*.create", "ResourceGlob": "projects/${project}"},
     {"Effect": "Deny", "Action": "storage.buckets.delete", "ResourceGlob": ${resource}},
     {"Effect": "Deny", "Action": "storage.buckets.get", "ResourceGlob": "projects/_/buckets/lmgcp-denied"}
   ],
@@ -25,11 +26,11 @@ create = _json_;
 end _json_
 create = create.value();
 object = _json_;
-{"name": "template.json", "contentType": "application/json", "content": {"note": ${note}, "count": ${3}, "tags": ${["雪", "quoted"]}, "description": "created by ${note} pipeline"}}
+{"name": "template.json", "contentType": "application/json", "content": {"note": ${note}, "count": 3, "tags": ["雪", "quoted"], "description": "created by ${note} pipeline"}}
 end _json_
 object = object.value();
 pubsub = _json_;
-{"topic": ${bucket}, "subscription": "lmgcp-template-sub", "message": "message: ${note}", "attributes": {"note": ${note}}, "ackDeadlineSeconds": ${30}}
+{"topic": ${bucket}, "subscription": "lmgcp-template-sub", "message": "message: ${note}", "attributes": {"note": ${note}}, "ackDeadlineSeconds": 30}
 end _json_
 pubsub = pubsub.value();
 # A one-bit mutation of the final token character (n -> o).
@@ -39,7 +40,7 @@ end _json_
 credentials = credentials.value();
 consume = _json_;
 {"subscription": "projects/${project}/subscriptions/${pubsub.subscription}", "clientSubscription": "lmgcp-template-consumer",
- "pull": {"maxMessages": ${1}, "returnImmediately": true}, "ackDeadlineSeconds": ${0}}
+ "pull": {"maxMessages": 1, "returnImmediately": true}, "ackDeadlineSeconds": 0}
 end _json_
 consume = consume.value();
 objectResource = expand("${bucket}/objects/${name}", {bucket: resource, name: object.name});
@@ -60,11 +61,14 @@ if (stage == "prepare") {
 } else if (stage == "rotate") {
   write_json("auth.json", rotated);
 } else if (stage == "redeliver") {
-  ackId = ARGV[1];
+  assert(len(ARGV) > 1, "redeliver requires an ack ID");
+  ackId = "";
+  if (len(ARGV) > 1) { ackId = ARGV[1]; }
   delivery = _json_;
   {"release": {"ackIds": ${[ackId]}, "ackDeadlineSeconds": ${consume.ackDeadlineSeconds}},
    "acknowledge": {"ackIds": ${[ackId]}}}
 end _json_
-  write_json("delivery.json", delivery.value());
+  delivery = delivery.value();
+  write_json("delivery.json", delivery);
 } else { assert(false, "expected prepare, rotate or redeliver"); }
 println("PASS templates " + stage);

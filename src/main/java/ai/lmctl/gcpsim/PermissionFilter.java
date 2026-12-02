@@ -33,7 +33,7 @@ public class PermissionFilter implements ContainerRequestFilter {
         if (!AuthConfig.enforce || (ctx.getUriInfo().getPath().replaceFirst("^/+", "").equals("health") && ctx.getMethod().equals("GET"))) { return; }
         try {
             String header = ctx.getHeaderString("Authorization");
-            String principal = header == null || header.length() < 8 ? null : AuthConfig.tokens.get(header.substring(7));
+            String principal = header == null || header.length() < 8 || !header.regionMatches(true, 0, "Bearer ", 0, 7) ? null : AuthConfig.tokens.get(header.substring(7));
             if (principal == null) { reject(ctx, 401, "UNAUTHENTICATED"); return; }
             List<Check> checks = map(ctx);
             for (Check check : checks) {

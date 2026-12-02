@@ -1,5 +1,7 @@
 # Template-driven client integration
 
+Requires lmscript >= 0.2.501 (or lmscript-mono >= 2026-12-01). Engines <= 0.2.444 are unsupported. The sole CI version pin is [compiler.version](../compiler.version).
+
 `templates.lms` constructs GCS bucket labels, JSON object content, Pub/Sub message
 attributes, and an IAM/auth configuration using multiline `_json_` blocks. The
 context includes quotes, Unicode, backslashes, numeric/list values and a literal
@@ -10,7 +12,7 @@ Run from the repository root after building gcpsim and downloading the pinned
 client (`python3 scripts/download-client.py`):
 
 ```sh
-npm install --prefix .cache/templates --no-save --package-lock=false @lmctl-ai/lmctl@latest
+npm install --prefix .cache/templates --no-save --package-lock=false "@lmctl-ai/lmctl@$(tr -d '\r\n' < compiler.version)"
 LMSCRIPT_BIN="$PWD/.cache/templates/node_modules/@lmctl-ai/lmctl/bin/lmscript" \
 python3 scripts/test-templates.py dist/gcpsim dist/lmgcp
 ```
@@ -42,10 +44,10 @@ Only dummy bearer credentials are used. See [auth scope](../docs/auth.md).
 
 Current engines return opaque `Data` from `_json_`; the example explicitly calls
 `.value()` before accessing fields or writing JSON. Both the mono engine and the
-global engine are supported without changing global tools. CI uses its existing
-current-engine setup and runs this harness on JVM and native binaries.
+global engine are supported without changing global tools. CI installs the exact version in `compiler.version` and runs this harness on
+JVM and native binaries.
 
-The harness reports **14 scenario groups**: two fixture/placeholder checks, three
+The harness reports **15 scenario groups**: three structured-denial/fixture/placeholder checks, three
 round-trip groups in each of open and enforce mode, three negative-auth groups,
 and three policy-rotation checks. Each group asserts results before printing PASS.
 
@@ -71,3 +73,5 @@ intentional marker is exempted from the leftover check. Unknown markers, extra
 markers, and markers in keys are rejected; negative fixtures prove the guard.
 The same hostile string contains quotes, a backslash and Unicode and survives
 both object storage and client message consumption unchanged.
+
+Client failures must match the structured `ok=false`, `phase=app`, `code=APP_FAIL` envelope and either parsed vendor code/status/message fields or the exact Google SDK auth summary. The pinned host has no separate HTTP-status field. Regression fixtures reject ports containing 401/403, transport failures, missing fields, successes, and the wrong auth status. Policies use `Action`; the parser retains `ActionGlob` compatibility. Open mode must omit auth-config flags and environment variables.

@@ -70,6 +70,8 @@ with tempfile.TemporaryDirectory(prefix='gcpsim-templates-') as directory:
         return json.loads((tmp / name).read_text(encoding='utf-8'))
 
     script('prepare', env)
+    script('assertions', env)
+    case('structured client denials reject transport ports, wrong statuses and malformed envelopes')
     expected = load('expected.json')
     obj, pubsub, consume = (expected[key] for key in ('object', 'pubsub', 'consume'))
     body = (tmp / 'object-body.json').read_bytes()
@@ -228,5 +230,5 @@ with tempfile.TemporaryDirectory(prefix='gcpsim-templates-') as directory:
                 request(object_path, status=403)
                 script('rotated', run_env)
                 case('rotation: restart preserves resource but flips identical REST/client read to denied')
-    assert len(passed) == 14, passed
+    assert len(passed) == 15, passed
     print(f'PASS: {len(passed)} template scenarios; open/enforce/rotated startup states; no credential leakage')
